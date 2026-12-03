@@ -72,6 +72,40 @@
       emailList.append(button);
     });
   }
+  function safeLinkUrl(value) {
+    const raw = String(value || "").trim();
+    if (!raw || /[\\u0000-\\u001f\\u007f]/.test(raw)) return null;
+    try {
+      const url = new URL(raw);
+      if (!["http:", "https:", "mailto:"].includes(url.protocol)) return null;
+      if ((url.protocol === "http:" || url.protocol === "https:") && (url.username || url.password)) return null;
+      return url.href;
+    } catch (_) {
+      return null;
+    }
+  }
+  function appendLinkedText(container, value) {
+    const text = String(value || "");
+    const urlPattern = /https?:\\/\\/[^\\s<>"']+/gi;
+    let cursor = 0;
+    let match;
+    while ((match = urlPattern.exec(text)) !== null) {
+      let candidate = match[0];
+      const trailing = candidate.match(/[.,!?;:)}\\]]+$/)?.[0] || "";
+      if (trailing) candidate = candidate.slice(0, -trailing.length);
+      const safeUrl = safeLinkUrl(candidate);
+      if (!safeUrl) continue;
+      container.append(document.createTextNode(text.slice(cursor, match.index)));
+      const link = document.createElement("a");
+      link.href = safeUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = candidate;
+      container.append(link, document.createTextNode(trailing));
+      cursor = match.index + match[0].length;
+    }
+    container.append(document.createTextNode(text.slice(cursor)));
+  }
   function safeEmailHtml(html) {
     const parsed = new DOMParser().parseFromString(String(html || ""), "text/html");
     const blocked = new Set(["SCRIPT","STYLE","LINK","META","BASE","IFRAME","FRAME","FRAMESET","OBJECT","EMBED","FORM","INPUT","BUTTON","TEXTAREA","SELECT","VIDEO","AUDIO","SOURCE","SVG","MATH","PICTURE","TRACK","CANVAS","TEMPLATE","NOSCRIPT"]);
@@ -82,11 +116,31 @@
         if (name.startsWith("on") || ["srcdoc","style","srcset","poster","background","formaction","action"].includes(name)) node.removeAttribute(attr.name);
         if (["href","src","xlink:href","action","formaction"].includes(name)) {
           const value = (attr.value || "").trim();
-          if (/^(javascript|data|vbscript):/i.test(value) || (name !== "href" && value)) node.removeAttribute(attr.name);
+          if (name !== "href" || !safeLinkUrl(value)) node.removeAttribute(attr.name);
+          else node.setAttribute("href", safeLinkUrl(value));
         }
       });
       if (node.tagName === "IMG") node.remove();
-      if (node.tagName === "A") { node.setAttribute("target","_blank"); node.setAttribute("rel","noopener noreferrer"); }
+      if (node.tagName === "A") {
+        if (!safeLinkUrl(node.getAttribute("href"))) {
+          node.replaceWith(document.createTextNode(node.textContent || ""));
+          return;
+        }
+        node.setAttribute("target","_blank");
+        node.setAttribute("rel","noopener noreferrer");
+      }
+    });
+    const walker = parsed.createTreeWalker(parsed.body, NodeFilter.SHOW_TEXT);
+    const textNodes = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (node.parentElement?.closest("a,script,style,code,pre")) continue;
+      if (/https?:\\/\\//i.test(node.nodeValue || "")) textNodes.push(node);
+    }
+    textNodes.forEach(node => {
+      const fragment = document.createDocumentFragment();
+      appendLinkedText(fragment, node.nodeValue || "");
+      node.replaceWith(fragment);
     });
     return parsed.body.innerHTML;
   }
@@ -105,13 +159,14 @@
     if (message.html) {
       const note = document.createElement("p"); note.className = "html-note"; note.textContent = "HTML preview — scripts, forms, remote images and active content are disabled.";
       const frame = document.createElement("iframe");
-      frame.setAttribute("sandbox", "");
+      frame.setAttribute("sandbox", "allow-popups allow-popups-to-escape-sandbox");
       frame.setAttribute("title", "Sanitized email HTML preview");
       const safe = safeEmailHtml(message.html);
       frame.srcdoc = "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{font:14px/1.6 Arial,sans-serif;color:#202124;margin:16px;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%;border-collapse:collapse}a{color:#1769aa}</style></head><body>" + safe + "</body></html>";
       body.append(note, frame);
     } else {
-      const pre = document.createElement("pre"); pre.textContent = message.text || "This message has no text or HTML body.";
+      const pre = document.createElement("pre");
+      appendLinkedText(pre, message.text || "This message has no text or HTML body.");
       body.append(pre);
     }
   }
