@@ -31,7 +31,7 @@
   }
   function formatDate(value) {
     if (value === null || value === undefined || value === "") return "";
-    let date = new Date(value);
+    let date = typeof value === "number" ? new Date(value < 1e12 ? value * 1000 : value) : new Date(value);
     if (Number.isNaN(date.getTime()) && typeof value === "number") date = new Date(value < 1e12 ? value * 1000 : value);
     return Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat(undefined, { dateStyle:"medium", timeStyle:"short" }).format(date);
   }
@@ -74,12 +74,12 @@
   }
   function safeEmailHtml(html) {
     const parsed = new DOMParser().parseFromString(String(html || ""), "text/html");
-    const blocked = new Set(["SCRIPT","STYLE","LINK","META","BASE","IFRAME","FRAME","FRAMESET","OBJECT","EMBED","FORM","INPUT","BUTTON","TEXTAREA","SELECT","VIDEO","AUDIO","SOURCE"]);
+    const blocked = new Set(["SCRIPT","STYLE","LINK","META","BASE","IFRAME","FRAME","FRAMESET","OBJECT","EMBED","FORM","INPUT","BUTTON","TEXTAREA","SELECT","VIDEO","AUDIO","SOURCE","SVG","MATH","PICTURE","TRACK","CANVAS","TEMPLATE","NOSCRIPT"]);
     parsed.querySelectorAll("*").forEach(node => {
       if (blocked.has(node.tagName)) { node.remove(); return; }
       [...node.attributes].forEach(attr => {
         const name = attr.name.toLowerCase();
-        if (name.startsWith("on") || name === "srcdoc" || name === "style") node.removeAttribute(attr.name);
+        if (name.startsWith("on") || ["srcdoc","style","srcset","poster","background","formaction","action"].includes(name)) node.removeAttribute(attr.name);
         if (["href","src","xlink:href","action","formaction"].includes(name)) {
           const value = (attr.value || "").trim();
           if (/^(javascript|data|vbscript):/i.test(value) || (name !== "href" && value)) node.removeAttribute(attr.name);
@@ -140,6 +140,7 @@
     }
     if (!configReady()) {
       showMessage("Setup needed: add your Supabase publishable/anon key to config.js. See README for instructions.");
+      loginButton.disabled = true;
       return;
     }
     state.supabase = window.supabase.createClient(config.SUPABASE_URL, config.SUPABASE_ANON_KEY, {
