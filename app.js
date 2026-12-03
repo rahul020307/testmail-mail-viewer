@@ -1,5 +1,6 @@
 (() => {
   "use strict";
+  if (window.__APP_DIAG__) window.__APP_DIAG__.appStarted = true;
   const config = window.APP_CONFIG || {};
   const authView = document.getElementById("authView");
   const mailView = document.getElementById("mailView");
@@ -198,6 +199,10 @@
       loginButton.disabled = true;
       return;
     }
+    if (window.__APP_DIAG__) {
+      window.__APP_DIAG__.supabaseSdkLoaded = true;
+      window.__APP_DIAG__.configLoaded = true;
+    }
     state.supabase = window.supabase.createClient(config.SUPABASE_URL, config.SUPABASE_ANON_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
     });
@@ -214,8 +219,11 @@
     try {
       const email = document.getElementById("email").value.trim();
       const password = document.getElementById("password").value;
-      const { error } = await state.supabase.auth.signInWithPassword({ email, password });
+      if (!state.supabase) throw new Error("Authentication has not initialized. Refresh the page and try again.");
+      const { data, error } = await state.supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
+      const session = data?.session || (await state.supabase.auth.getSession()).data?.session;
+      if (!session) throw new Error("Supabase returned no login session. Please share this diagnostic message.");
       showMessage("Signed in successfully.", true);
     } catch (error) {
       showMessage(error.message || "Sign-in failed. Check your details and try again.");
@@ -223,6 +231,7 @@
       loginButton.disabled = false; loginButton.innerHTML = 'Sign in <span>→</span>';
     }
   });
+  if (window.__APP_DIAG__) window.__APP_DIAG__.submitHandlerReady = true;
   document.getElementById("refreshButton").addEventListener("click", loadInbox);
   document.getElementById("searchInput").addEventListener("input", renderList);
   document.getElementById("signOutButton").addEventListener("click", async () => {
@@ -232,5 +241,9 @@
   document.getElementById("backButton").addEventListener("click", () => {
     emptyReader.classList.remove("hidden"); readerContent.classList.add("hidden"); state.selectedTag = null; renderList();
   });
-  init();
+  init().catch(error => {
+    console.error("Application startup failed:", error);
+    showMessage("Startup error: " + (error?.message || "Unknown error") + " — please share this message.");
+    if (window.__APP_DIAG__) window.__APP_DIAG__.startupError = true;
+  });
 })();
