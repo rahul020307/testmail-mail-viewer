@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#10131b">
   <meta name="description" content="Private Testmail inbox viewer">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Testmail">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon-192.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-192.svg">
   <title>Testmail Viewer</title>
   <link rel="stylesheet" href="./styles.css">
   <script>
@@ -39,7 +45,7 @@
   <main class="shell">
     <header class="topbar">
       <a class="brand" href="./" aria-label="Testmail Viewer home"><span class="brand-mark">✉</span><span>Testmail <b>Viewer</b></span></a>
-      <span class="private-pill"><span></span> PRIVATE INBOX</span>
+      <div class="topbar-actions"><button id="installButton" class="install-button" type="button" hidden>Install app</button><span class="private-pill"><span></span> PRIVATE INBOX</span></div>
     </header>
 
     <section id="authView" class="auth-layout" aria-labelledby="authTitle">
