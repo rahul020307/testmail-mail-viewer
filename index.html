@@ -7,6 +7,30 @@
   <meta name="description" content="Private Testmail inbox viewer">
   <title>Testmail Viewer</title>
   <link rel="stylesheet" href="./styles.css">
+  <script>
+    window.__APP_DIAG__ = { appStarted: false, submitHandlerReady: false, supabaseSdkLoaded: false, configLoaded: false };
+    window.addEventListener("error", function (event) {
+      const message = "JavaScript error: " + (event.message || "A script failed to load") +
+        (event.filename ? " (" + event.filename.split("/").pop() + ")" : "");
+      const target = document.getElementById("authMessage");
+      if (target) { target.textContent = message; target.className = "message"; }
+    });
+    window.addEventListener("unhandledrejection", function (event) {
+      const target = document.getElementById("authMessage");
+      if (target) { target.textContent = "Startup error: " + (event.reason && event.reason.message ? event.reason.message : "Unexpected asynchronous error"); target.className = "message"; }
+    });
+    document.addEventListener("DOMContentLoaded", function () {
+      const form = document.getElementById("loginForm");
+      if (!form) return;
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        if (!window.__APP_DIAG__.submitHandlerReady) {
+          const target = document.getElementById("authMessage");
+          if (target) { target.textContent = "Diagnostic: the app login script did not initialize. Refresh once and share this message."; target.className = "message"; }
+        }
+      }, true);
+    });
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./config.js"></script>
   <script src="./app.js" defer></script>
