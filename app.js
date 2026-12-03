@@ -12,6 +12,36 @@
   const readerContent = document.getElementById("readerContent");
   const emptyReader = document.getElementById("emptyReader");
   const state = { supabase: null, emails: [], selectedTag: null };
+  const installButton = document.getElementById("installButton");
+  let deferredInstallPrompt = null;
+
+  // Register the app shell for installation and reliable repeat loading.
+  // The service worker only caches same-origin static files, never Supabase data.
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./service-worker.js", { scope: "./" })
+      .catch(error => console.warn("App installation support unavailable:", error));
+  }
+
+  window.addEventListener("beforeinstallprompt", event => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    if (installButton) installButton.hidden = false;
+  });
+
+  if (installButton) {
+    installButton.addEventListener("click", async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      installButton.hidden = true;
+    });
+  }
+
+  window.addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
+    if (installButton) installButton.hidden = true;
+  });
 
   function showMessage(message, success = false) {
     authMessage.textContent = message || "";
